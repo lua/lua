@@ -318,6 +318,27 @@ end)
 
 -- }==================================================================
 
+global <const> assert, string, pcall
+
+do   -- memory error while formating error message
+  local fname = string.rep("a", 300)  -- long enough to need extra buffer
+  local hist = "ff"    -- history of failures
+  -- expected error message
+  local exp = string.format("^cannot open file '%s'", fname)
+  while true do
+    T.allocfailhist(hist)
+    local st, msg = pcall(io.input, fname)
+    -- all errors must be either a memory error...
+    if msg ~= "not enough memory" then
+      T.allocfailhist("")
+      -- ...or the expected error message
+      assert(string.find(msg, exp))
+      break
+    end
+    hist = "." .. hist   -- allow one more allocation before failure
+  end
+end
+
 
 print "Ok"
 

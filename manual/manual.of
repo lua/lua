@@ -4152,7 +4152,7 @@ The function returns a pointer to the string (that is, @id{s}).
 
 
 @APIEntry{const char *lua_pushfstring (lua_State *L, const char *fmt, ...);|
-@apii{0,1,v}
+@apii{0,1,m}
 
 Pushes onto the stack a formatted string
 and returns a pointer to this string @see{constchar}.
@@ -4171,9 +4171,6 @@ A conversion specifier (and its corresponding extra argument) can be
 
 Every occurrence of @Char{%} in the string @id{fmt}
 must form a valid conversion specifier.
-
-Besides memory allocation errors,
-this function may raise an error if the resulting string is too large.
 
 }
 

@@ -509,7 +509,8 @@ static void initbuff (lua_State *L, BuffFS *buff) {
 
 /*
 ** Push final result from 'luaO_pushvfstring'. This function may raise
-** errors explicitly or through memory errors, so it must run protected.
+** errors explicitly or through allocation errors, so it must run
+** protected.
 */
 static void pushbuff (lua_State *L, void *ud) {
   BuffFS *buff = cast(BuffFS*, ud);
@@ -537,8 +538,10 @@ static void pushbuff (lua_State *L, void *ud) {
 static const char *clearbuff (BuffFS *buff) {
   lua_State *L = buff->L;
   const char *res;
-  if (luaD_rawrunprotected(L, pushbuff, buff) != LUA_OK)  /* errors? */
-    res = NULL;  /* error message is on the top of the stack */
+  if (luaD_rawrunprotected(L, pushbuff, buff) != LUA_OK) {  /* errors? */
+    luaD_seterrorobj(L, LUA_ERRMEM, L->top.p);
+    res = NULL;
+  }
   else
     res = getstr(tsvalue(s2v(L->top.p - 1)));
   if (buff->b != buff->space)  /* using dynamic buffer? */
@@ -663,11 +666,7 @@ const char *luaO_pushvfstring (lua_State *L, const char *fmt, va_list argp) {
 const char *luaO_pushfstring (lua_State *L, const char *fmt, ...) {
   const char *msg;
   va_list argp;
-  va_start(argp, fmt);
-  msg = luaO_pushvfstring(L, fmt, argp);
-  va_end(argp);
-  if (msg == NULL)  /* error? */
-    luaD_throw(L, LUA_ERRMEM);
+  pushvfstring(L, argp, fmt, msg);
   return msg;
 }
 
