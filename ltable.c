@@ -708,10 +708,15 @@ static void clearNewSlice (Table *t, unsigned oldasize, unsigned newasize) {
 void luaH_resize (lua_State *L, Table *t, unsigned newasize,
                                           unsigned nhsize) {
   Value *otherarray;
-  int lhsize = nhsize == 0 ? -1 : luaO_ceillog2(nhsize);
-  Table origt;  /* to keep the original table's parts */
-  if (newasize > MAXASIZE || lhsize > MAXHBITS || (1 << lhsize) > MAXHSIZE)
-    luaG_runerror(L, "table overflow");
+  Table origt;  /* to keep some of the original table's parts */
+  int lhsize;  /* log of the size of the hash part (or -1 if empty) */
+  if (nhsize == 0)  /* empty hash? */
+    lhsize = -1;  /* special value to signal an empty hash */
+  else {
+    lhsize = luaO_ceillog2(nhsize);
+    if (newasize > MAXASIZE || lhsize > MAXHBITS || (1u << lhsize) > MAXHSIZE)
+      luaG_runerror(L, "table overflow");
+  }
   origt.flags = t->flags; origt.lsizenode = t->lsizenode;
   origt.asize = t->asize; origt.array = t->array; origt.node = t->node;
   otherarray = allocarray(L, t, newasize);  /* doesn't return if error */
