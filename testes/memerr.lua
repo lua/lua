@@ -340,6 +340,47 @@ do   -- memory error while formating error message
 end
 
 
+do
+  -- Bug in 5.5.0: __name can be erased and then collected while
+  -- the error message is being built.
+
+  local a = {__name = string.rep("a", 300)}
+  local t1 = setmetatable({}, a)
+
+  -- when collected, it will erase __name from t1's metatable
+  local t = setmetatable({}, {__gc = function () a.__name = nil end})
+
+  local function foo(a, b) return a < b end
+
+  -- stop-the-world collection
+  local oldstm = collectgarbage("param", "stepmul", 0)
+  local oldmode = collectgarbage("incremental")
+
+  -- collect all garbage and finalize it
+  collectgarbage(); collectgarbage()
+
+  -- preallocate some stack frames
+  deep(10)
+
+  -- do not allocate anything after this point, until the point where
+  -- Lua builds the error message.
+
+  t = nil     -- allow it to be finalized
+
+  -- This call will force a GC cycle on the next check, and then force
+  -- an emergency collection when creating the error message, and that
+  -- collection will collect __name before it is included in the message
+  T.allocfailhist("gf.")
+
+  -- raise an error to create error message that includes collected __name.
+  local st, msg = pcall(foo, t1, 0)
+  assert(string.find(msg, string.rep('a', 200)))
+
+  -- restore original settings
+  collectgarbage("param", "stepmul", oldstm)
+  collectgarbage(oldmode)
+end
+
 print "Ok"
 
 

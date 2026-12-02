@@ -191,7 +191,7 @@ typedef union memHeader {
 
 
 Memcontrol l_memcontrol =
-  {0, 0UL, 0UL, 0UL, 0UL, (~0UL), NULL,
+  {NULL, 0, 0UL, 0UL, 0UL, 0UL, (~0UL), NULL,
    {0UL, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL}};
 
 
@@ -237,10 +237,15 @@ void *debug_realloc (void *ud, void *b, size_t oldsize, size_t size) {
   }
   if (mc->failhist) {
     char c = *(mc->failhist++);
-    if (c == 'f')
-      return NULL;  /* fake a single memory allocation error */
-    else if (c == '\0')  /* end of history? */
-      mc->failhist = NULL;
+    switch (c) {
+      case 'f': return NULL;  /* fake a single memory allocation error */
+      case 'g':  /* force a GC step in the next check */
+        luaE_setdebt(G(mc->L), -cast(l_mem, size + 1000));
+        break;
+      case '\0':  /* end of history? */
+        mc->failhist = NULL;
+        break;
+    }
   }
   if (mc->countlimit != ~0UL && size != oldsize) {  /* count limit in use? */
     if (mc->countlimit == 0)
@@ -973,6 +978,10 @@ static int alloc_failnext (lua_State *L) {
 
 static int alloc_failhist (lua_State *L) {
   const char *hist = luaL_checkstring(L, 1);
+  if (*hist == 'g') {
+    luaE_setdebt(G(L), -10);  /* force a GC cycle on next check */
+    hist++;
+  }
   l_memcontrol.failhist = hist;
   return 0;
 }
@@ -2254,6 +2263,7 @@ int luaB_opentests (lua_State *L) {
   lua_setglobal(L, "_WARN");  /* _WARN = false */
   regcodes(L);
   atexit(checkfinalmem);
+  l_memcontrol.L = L;
   lua_assert(f == debug_realloc && ud == cast_voidp(&l_memcontrol));
   lua_setallocf(L, f, ud);  /* exercise this function */
   luaL_newlib(L, tests_funcs);
