@@ -11,6 +11,7 @@
 
 
 #include <float.h>
+#include <limits.h>
 #include <locale.h>
 #include <math.h>
 #include <stdarg.h>
@@ -265,8 +266,11 @@ static lua_Number lua_strx2number (const char *s, char **endptr) {
     neg1 = isneg(&s);  /* sign */
     if (!lisdigit(cast_uchar(*s)))
       return l_mathop(0.0);  /* invalid; must have at least one digit */
-    while (lisdigit(cast_uchar(*s)))  /* read exponent */
-      exp1 = exp1 * 10 + *(s++) - '0';
+    while (lisdigit(cast_uchar(*s))) {  /* read exponent */
+      if (exp1 < (INT_MAX - 9) / 10)  /* avoid overflows */
+        exp1 = exp1 * 10 + *s - '0';
+      s++;
+    }
     if (neg1) exp1 = -exp1;
     e += exp1;
     *endptr = cast_charp(s);  /* valid up to here */
