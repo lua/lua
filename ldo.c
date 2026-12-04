@@ -78,18 +78,8 @@ typedef struct lua_longjmp {
 /* C++ exceptions */
 #define LUAI_THROW(L,c)		throw(c)
 
-static void LUAI_TRY (lua_State *L, lua_longjmp *c, Pfunc f, void *ud) {
-  try {
-    f(L, ud);  /* call function protected */
-  }
-  catch (lua_longjmp *c1) { /* Lua error */
-    if (c1 != c)  /* not the correct level? */
-      throw;  /* rethrow to upper level */
-  }
-  catch (...) {  /* non-Lua exception */
-    c->status = -1;  /* create some error code */
-  }
-}
+#define LUAI_TRY(L,c,f,ud) \
+    try { (f)(L, ud); } catch(...) { if ((c)->status == 0) (c)->status = -1; }
 
 
 #elif defined(LUA_USE_POSIX)				/* }{ */
@@ -144,16 +134,6 @@ l_noret luaD_throw (lua_State *L, TStatus errcode) {
       abort();
     }
   }
-}
-
-
-l_noret luaD_throwbaselevel (lua_State *L, TStatus errcode) {
-  if (L->errorJmp) {
-    /* unroll error entries up to the first level */
-    while (L->errorJmp->previous != NULL)
-      L->errorJmp = L->errorJmp->previous;
-  }
-  luaD_throw(L, errcode);
 }
 
 

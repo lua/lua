@@ -161,42 +161,42 @@ do
   assert(not st and string.find(msg, "main"))
 
 
-  -- cannot close a "normal" coroutine
+  -- cannot close the main thread
   ;(coroutine.wrap(function ()
     local st, msg = pcall(coroutine.close, main)
     assert(not st and string.find(msg, "normal"))
   end))()
 
-  do   -- close a coroutine while closing it
+  do   -- cannot close a coroutine while closing it
     local co
     co = coroutine.create(
       function()
         local x <close> = func2close(function()
-            coroutine.close(co)   -- close it again
+            coroutine.close(co)   -- try to close it again
          end)
         coroutine.yield(20)
       end)
     local st, msg = coroutine.resume(co)
     assert(st and msg == 20)
     st, msg = coroutine.close(co)
-    assert(st and msg == nil)
+    assert(not st and string.find(msg, "cannot close self"))
   end
 
 
   do
-    -- again close a coroutine while closing it, but with the
+    -- again try to close a coroutine while closing it, but with the
     -- coroutine in error mode.
 
-    -- after the error, the function created by 'wrap' will close the
-    -- coroutine. The close inside 'a' overrides the original close
-    -- and finishes the coroutine with no errors.
     local co = coroutine.wrap(function()
         local a <close> = func2close(function()
-            coroutine.close()
+            coroutine.close()   -- try to close it again
         end)
         error("y")
       end)
-    co()  -- no errors
+    -- After the error, the function created by 'wrap' will close the
+    -- coroutine.
+    local st, msg = pcall(co)
+    assert(not st and string.find(msg, "cannot close self"))
   end
 
 
@@ -306,7 +306,7 @@ end
 
 do print("coroutines closing itself")
   global <const> coroutine, string, os
-  global <const> assert, error, pcall
+  global <const> assert, error, pcall, print
 
   local X = nil
 
@@ -327,29 +327,24 @@ do print("coroutines closing itself")
       -- do an unprotected call so that coroutine becomes non-yieldable
       string.gsub("a", "a", function ()
         assert(not coroutine.isyieldable())
-        -- do protected calls while non-yieldable, to add recovery
-        -- entries (setjmp) to the stack
-        assert(pcall(pcall, function ()
-          -- 'close' works even while non-yieldable
-          coroutine.close()   -- close itself
-          os.exit(false)   -- not reacheable
-        end))
       end)
     end)
   end
 
+  -- normal termination
   local co = new()
   local st, msg = coroutine.resume(co, "ret")
-  assert(st and msg == nil)
+  assert(st and msg == nil and coroutine.status(co) == "dead")
   assert(X == "Ok")
 
+  -- ends with error
   local co = new()
   local st, msg = coroutine.resume(co, "error")
-  assert(not st and msg == 200)
+  assert(not st and msg == 200 and coroutine.status(co) == "dead")
 
   local co = new()
   local st, msg = coroutine.resume(co, "yield")
-  assert(not st and string.find(msg, "attempt to yield"))
+  assert(st and msg == nil and coroutine.status(co) == "suspended")
 
 end
 

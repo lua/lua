@@ -631,7 +631,8 @@ This event happens when Lua tries to call a non-function value
 (that is, @id{func} is not a function).
 The metamethod is looked up in @id{func}.
 If present,
-the metamethod is called with @id{func} as its first argument,
+Lua calls the metamethod instead of the original (non-function) value,
+adding @id{func} as the first argument,
 followed by the arguments of the original call (@id{args}).
 All results of the call
 are the results of the operation.
@@ -982,10 +983,10 @@ as arguments to that function.
 After the coroutine starts running,
 it runs until it terminates or @emph{yields}.
 
-A coroutine can terminate its execution in two ways:
-normally, when its main function returns
-(explicitly or implicitly, after the last instruction);
-and abnormally, if there is an unprotected error.
+A coroutine can terminate its execution in three ways:
+normally, when its main function returns;
+abnormally, if there is an unprotected error;
+or explicitly, through function @Lid{coroutine.close}.
 In case of normal termination,
 @Lid{coroutine.resume} returns @true,
 plus any values returned by the coroutine main function.
@@ -3326,7 +3327,7 @@ when called through this function.
 }
 
 @APIEntry{int lua_closethread (lua_State *L, lua_State *from);|
-@apii{0,?,-}
+@apii{?,?,e}
 
 Resets a thread, cleaning its call stack and closing all pending
 to-be-closed variables.
@@ -3349,6 +3350,9 @@ In that case,
 the call does not return;
 instead, the resume that (re)started the thread returns.
 The thread must be running inside a resume.
+
+This function raises an error if a coroutine tries to close itself
+in a non-yieldable place @seeF{coroutine.close}.
 
 }
 
@@ -7046,14 +7050,15 @@ Closes coroutine @id{co},
 that is,
 closes all its pending to-be-closed variables
 and puts the coroutine in a dead state.
-The default for @id{co} is the running coroutine.
-
 The given coroutine must be dead, suspended,
 or be the running coroutine.
+The default for @id{co} is the running coroutine.
+
 For the running coroutine,
 this function does not return.
-Instead, the resume that (re)started the coroutine returns
-with no error and no results.
+Instead, the resume that (re)started the coroutine returns,
+with the status and possibly an error object corresponding
+to the close of its pending to-be-closed variables.
 
 For other coroutines,
 in case of error
@@ -7061,6 +7066,9 @@ in case of error
 errors in closing methods),
 this function returns @false plus the error object;
 otherwise it returns @true.
+
+A coroutine can only close itself in a point
+where it is yieldable @seeF{coroutine.isyieldable}.
 
 }
 
@@ -7080,6 +7088,8 @@ The default for @id{co} is the running coroutine.
 
 A coroutine is yieldable if it is not the main thread and
 it is not inside a non-yieldable @N{C function}.
+Yields are also invalid inside metamethods in general,
+except for the call metamethod.
 
 }
 
@@ -7144,6 +7154,8 @@ the function closes the coroutine and propagates the error.
 
 Suspends the execution of the calling coroutine.
 Any arguments to @id{yield} are passed as extra results to @id{resume}.
+See @Lid{coroutine.isyieldable} for details on where
+this function cannot be used.
 
 }
 
