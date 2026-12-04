@@ -232,13 +232,13 @@ LUALIB_API void luaL_where (lua_State *L, int level) {
 
 /*
 ** Again, the use of 'lua_pushvfstring' ensures this function does
-** not need reserved stack space when called. (At worst, it generates
-** a memory error instead of the given message.)
+** not need reserved stack space when called. (It may use the extra
+** slots EXTRA_STACK in the stack.)
 */
 LUALIB_API int luaL_error (lua_State *L, const char *fmt, ...) {
   va_list argp;
-  va_start(argp, fmt);
   luaL_where(L, 1);
+  va_start(argp, fmt);
   lua_pushvfstring(L, fmt, argp);
   va_end(argp);
   lua_concat(L, 2);
