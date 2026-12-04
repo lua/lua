@@ -365,6 +365,24 @@ static char *unmakemask (int mask, char *smask) {
 }
 
 
+/*
+** Get/create table in the registry that keeps function hooks for
+** different threads.
+*/
+static void gethooktable (lua_State *L) {
+  if (lua_getfield(L, LUA_REGISTRYINDEX, HOOKKEY) == LUA_TNIL) {
+    lua_createtable(L, 0, 2);  /* 1 field for '__mode' and 1 for the thread */
+    lua_pushliteral(L, "k");
+    lua_setfield(L, -2, "__mode");  /** hooktable.__mode = "k" */
+    lua_pushvalue(L, -1);
+    lua_setmetatable(L, -2);  /* metatable(hooktable) = hooktable */
+    lua_pushvalue(L, -1);  /* to store it and leave a copy on the stack */
+    lua_setfield(L, LUA_REGISTRYINDEX, HOOKKEY);  /* store it in the registry */
+  }
+  /* else table already on the stack */
+}
+
+
 static int db_sethook (lua_State *L) {
   int arg, mask, count;
   lua_Hook func;
@@ -379,13 +397,7 @@ static int db_sethook (lua_State *L) {
     count = (int)luaL_optinteger(L, arg + 3, 0);
     func = hookf; mask = makemask(smask, count);
   }
-  if (!luaL_getsubtable(L, LUA_REGISTRYINDEX, HOOKKEY)) {
-    /* table just created; initialize it */
-    lua_pushliteral(L, "k");
-    lua_setfield(L, -2, "__mode");  /** hooktable.__mode = "k" */
-    lua_pushvalue(L, -1);
-    lua_setmetatable(L, -2);  /* metatable(hooktable) = hooktable */
-  }
+  gethooktable(L);
   checkstack(L, L1, 1);
   lua_pushthread(L1); lua_xmove(L1, L, 1);  /* key (thread) */
   lua_pushvalue(L, arg + 1);  /* value (hook function) */

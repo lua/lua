@@ -5904,11 +5904,18 @@ Returns the type of the pushed value.
 @apii{0,1,e}
 
 Ensures that the value @T{t[fname]},
-where @id{t} is the value at index @id{idx},
+where @id{t} is the value at stack index @id{idx},
 is a table,
 and pushes that table onto the stack.
 Returns true if it finds a previous table there
 and false if it creates a new table.
+
+Usage note: Beware the use of the return value of this function
+to conditionally initialize the new table.
+If the initialization raises an error,
+the table will not be properly initialized,
+but a subsequent execution of that code will detect that the
+subtable already exists and then skip the initialization.
 
 }
 
