@@ -260,19 +260,29 @@ static lua_Number lua_strx2number (const char *s, char **endptr) {
   *endptr = cast_charp(s);  /* valid up to here */
   e *= 4;  /* each digit multiplies/divides value by 2^4 */
   if (*s == 'p' || *s == 'P') {  /* exponent part? */
-    int exp1 = 0;  /* exponent value */
+    unsigned exp1 = 0;  /* exponent value */
     int neg1;  /* exponent sign */
     s++;  /* skip 'p' */
     neg1 = isneg(&s);  /* sign */
     if (!lisdigit(cast_uchar(*s)))
       return l_mathop(0.0);  /* invalid; must have at least one digit */
     while (lisdigit(cast_uchar(*s))) {  /* read exponent */
-      if (exp1 < (INT_MAX - 9) / 10)  /* avoid overflows */
-        exp1 = exp1 * 10 + *s - '0';
+      if (exp1 < (UINT_MAX - 9) / 10)  /* avoid overflows */
+        exp1 = exp1 * 10 + cast_uint(*s - '0');
       s++;
     }
-    if (neg1) exp1 = -exp1;
-    e += exp1;
+    if (neg1) {
+      if (e < cast_int(exp1 - cast_uint(INT_MAX)))
+        e = INT_MIN;
+      else
+        e -= cast_int(exp1);
+    }
+    else {
+      if (e > cast_int(cast_uint(INT_MAX) - exp1))
+        e = INT_MAX;
+      else
+        e += cast_int(exp1);
+    }
     *endptr = cast_charp(s);  /* valid up to here */
   }
   if (neg) r = -r;
@@ -285,7 +295,8 @@ static lua_Number lua_strx2number (const char *s, char **endptr) {
 
 /* maximum length of a numeral to be converted to a number */
 #if !defined (L_MAXLENNUM)
-#define L_MAXLENNUM	200
+#define L_MAXLENNUM  \
+  (1024 >= l_floatatt(MAX_10_EXP) ? 1024u : (l_floatatt(MAX_10_EXP) + 200u))
 #endif
 
 /*
@@ -322,12 +333,14 @@ static const char *l_str2d (const char *s, lua_Number *result) {
   int mode = pmode ? ltolower(cast_uchar(*pmode)) : 0;
   if (mode == 'n')  /* reject 'inf' and 'nan' */
     return NULL;
+  if (strlen(s) > L_MAXLENNUM)
+    return NULL;  /* string too long; fail */
   endptr = l_str2dloc(s, result, mode);  /* try to convert */
   if (endptr == NULL) {  /* failed? may be a different locale */
     char buff[L_MAXLENNUM + 1];
     const char *pdot = strchr(s, '.');
-    if (pdot == NULL || strlen(s) > L_MAXLENNUM)
-      return NULL;  /* string too long or no dot; fail */
+    if (pdot == NULL)
+      return NULL;  /* no dot; fail */
     strcpy(buff, s);  /* copy string to buffer */
     buff[pdot - s] = lua_getlocaledecpoint();  /* correct decimal point */
     endptr = l_str2dloc(buff, result, mode);  /* try again */

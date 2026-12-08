@@ -536,9 +536,13 @@ assert(0x4P-2 == 1)
 assert(0x1.1 == '0x1.' + '+0x.1')
 assert(0Xabcdef.0 == 0x.ABCDEFp+24)
 
--- bug in internal implementation of hexadecimal floats
+-- bug in internal implementation of hexadecimal floats:
+-- Overflows when computing exponent
 assert(0x1p99999999999999999999999999999999999999 == math.huge)
+assert(tonumber("-0x1p99999999999999999999999999999999999999") == -math.huge)
 assert(0x1p-99999999999999999999999999999999999999 == 0)
+assert(0x10000000000000000000000000000000000p2147483629 == math.huge)
+assert(0x0.00000000000000000000000000000000001p-2147483629 == 0)
 
 
 assert(1.1 == 1.+.1)
