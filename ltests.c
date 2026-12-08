@@ -240,7 +240,7 @@ void *debug_realloc (void *ud, void *b, size_t oldsize, size_t size) {
     switch (c) {
       case 'f': return NULL;  /* fake a single memory allocation error */
       case 'g':  /* force a GC step in the next check */
-        luaE_setdebt(G(mc->L), -cast(l_mem, size + 1000));
+        luaE_setdebt(mc->g, -10);
         break;
       case '\0':  /* end of history? */
         mc->failhist = NULL;
@@ -982,6 +982,7 @@ static int alloc_failhist (lua_State *L) {
     luaE_setdebt(G(L), -10);  /* force a GC cycle on next check */
     hist++;
   }
+  l_memcontrol.g = G(L);
   l_memcontrol.failhist = hist;
   return 0;
 }
@@ -2263,7 +2264,6 @@ int luaB_opentests (lua_State *L) {
   lua_setglobal(L, "_WARN");  /* _WARN = false */
   regcodes(L);
   atexit(checkfinalmem);
-  l_memcontrol.L = L;
   lua_assert(f == debug_realloc && ud == cast_voidp(&l_memcontrol));
   lua_setallocf(L, f, ud);  /* exercise this function */
   luaL_newlib(L, tests_funcs);

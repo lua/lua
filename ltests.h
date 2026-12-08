@@ -51,7 +51,7 @@
 
 /* memory-allocator control variables */
 typedef struct Memcontrol {
-  lua_State *L;
+  struct global_State *g;
   int failnext;
   unsigned long numblocks;
   unsigned long total;
