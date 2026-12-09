@@ -48,8 +48,8 @@ assert(not a and type(b) == "string" and type(c) == "number")
 a,b,c = io.open('/a/b/c/d', 'w')
 assert(not a and type(b) == "string" and type(c) == "number")
 
-local file = os.tmpname()
-local f, msg = io.open(file, "w")
+local tempname = os.tmpname()
+local f, msg = io.open(tempname, "w")
 if not f then
   (Message or print)("'os.tmpname' file cannot be open; skipping file tests")
 
@@ -58,29 +58,29 @@ f:close()
 
 print('testing i/o')
 
-local otherfile = os.tmpname()
+local othertempname = os.tmpname()
 
-checkerr("invalid mode", io.open, file, "rw")
-checkerr("invalid mode", io.open, file, "rb+")
-checkerr("invalid mode", io.open, file, "r+bk")
-checkerr("invalid mode", io.open, file, "")
-checkerr("invalid mode", io.open, file, "+")
-checkerr("invalid mode", io.open, file, "b")
-assert(io.open(file, "r+b")):close()
-assert(io.open(file, "r+")):close()
-assert(io.open(file, "rb")):close()
+checkerr("invalid mode", io.open, tempname, "rw")
+checkerr("invalid mode", io.open, tempname, "rb+")
+checkerr("invalid mode", io.open, tempname, "r+bk")
+checkerr("invalid mode", io.open, tempname, "")
+checkerr("invalid mode", io.open, tempname, "+")
+checkerr("invalid mode", io.open, tempname, "b")
+assert(io.open(tempname, "r+b")):close()
+assert(io.open(tempname, "r+")):close()
+assert(io.open(tempname, "rb")):close()
 
 assert(os.setlocale('C', 'all'))
 
 io.input(io.stdin); io.output(io.stdout);
 
-os.remove(file)
-assert(not loadfile(file))
+os.remove(tempname)
+assert(not loadfile(tempname))
 -- Lua code cannot use chunks with fixed buffers
 checkerr("invalid mode", load, "", "", "B")
-checkerr("", dofile, file)
-assert(not io.open(file))
-io.output(file)
+checkerr("", dofile, tempname)
+assert(not io.open(tempname))
+io.output(tempname)
 assert(io.output() ~= io.stdout)
 
 if not _port then   -- invalid seek
@@ -107,9 +107,9 @@ print('+')
 collectgarbage()
 for i=1,120 do
   for i=1,5 do
-    io.input(file)
-    assert(io.open(file, 'r'))
-    io.lines(file)
+    io.input(tempname)
+    assert(io.open(tempname, 'r'))
+    io.lines(tempname)
   end
   collectgarbage()
 end
@@ -117,10 +117,10 @@ end
 io.input():close()
 io.close()
 
-assert(os.rename(file, otherfile))
-assert(not os.rename(file, otherfile))
+assert(os.rename(tempname, othertempname))
+assert(not os.rename(tempname, othertempname))
 
-io.output(io.open(otherfile, "ab"))
+io.output(io.open(othertempname, "ab"))
 assert(io.write("\n\n\t\t  ", 3450, "\n"));
 io.close()
 
@@ -129,17 +129,17 @@ do
   -- closing file by scope
   local F = nil
   do
-    local f <close> = assert(io.open(file, "w"))
+    local f <close> = assert(io.open(tempname, "w"))
     F = f
   end
   assert(tostring(F) == "file (closed)")
 end
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
 do
   -- test writing/reading numbers
-  local f <close> = assert(io.open(file, "w"))
+  local f <close> = assert(io.open(tempname, "w"))
   f:write(maxint, '\n')
   f:write(string.format("0X%x\n", maxint))
   f:write("0xABCp-3", '\n')
@@ -148,7 +148,7 @@ do
   f:write(string.format("0x%X\n", -maxint))
   f:write("-0xABCp-3", '\n')
   assert(f:close())
-  local f <close> = assert(io.open(file, "r"))
+  local f <close> = assert(io.open(tempname, "r"))
   assert(f:read("n") == maxint)
   assert(f:read("n") == maxint)
   assert(f:read("n") == 0xABCp-3)
@@ -157,12 +157,12 @@ do
   assert(f:read("n") == -maxint)
   assert(f:read("*n") == -0xABCp-3)            -- test old format (with '*')
 end
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
 -- testing multiple arguments to io.read
 do
-  local f <close> = assert(io.open(file, "w"))
+  local f <close> = assert(io.open(tempname, "w"))
   f:write[[
 a line
 another line
@@ -174,28 +174,28 @@ three
 ]]
   local l1, l2, l3, l4, n1, n2, c, dummy
   assert(f:close())
-  local f <close> = assert(io.open(file, "r"))
+  local f <close> = assert(io.open(tempname, "r"))
   l1, l2, n1, n2, dummy = f:read("l", "L", "n", "n")
   assert(l1 == "a line" and l2 == "another line\n" and
          n1 == 1234 and n2 == 3.45 and dummy == nil)
   assert(f:close())
-  local f <close> = assert(io.open(file, "r"))
+  local f <close> = assert(io.open(tempname, "r"))
   l1, l2, n1, n2, c, l3, l4, dummy = f:read(7, "l", "n", "n", 1, "l", "l")
   assert(l1 == "a line\n" and l2 == "another line" and c == '\n' and
          n1 == 1234 and n2 == 3.45 and l3 == "one" and l4 == "two"
          and dummy == nil)
   assert(f:close())
-  local f <close> = assert(io.open(file, "r"))
+  local f <close> = assert(io.open(tempname, "r"))
   -- second item failing
   l1, n1, n2, dummy = f:read("l", "n", "n", "l")
   assert(l1 == "a line" and not n1)
 end
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
 
 -- test yielding during 'dofile'
-f = assert(io.open(file, "w"))
+f = assert(io.open(tempname, "w"))
 f:write[[
 local x, z = coroutine.yield(10)
 local y = coroutine.yield(20)
@@ -203,13 +203,13 @@ return x + y * z
 ]]
 assert(f:close())
 f = coroutine.wrap(dofile)
-assert(f(file) == 10)
+assert(f(tempname) == 10)
 assert(f(100, 101) == 20)
 assert(f(200) == 100 + 200 * 101)
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
-f = assert(io.open(file, "w"))
+f = assert(io.open(tempname, "w"))
 -- test number termination
 f:write[[
 -12.3-	-0xffff+  .3|5.E-3X  +234e+13E 0xDEADBEEFDEADBEEFx
@@ -222,7 +222,7 @@ f:write[[
 .e+	0.e;	--;  0xX;
 ]]
 assert(f:close())
-f = assert(io.open(file, "r"))
+f = assert(io.open(tempname, "r"))
 assert(f:read("n") == -12.3); assert(f:read(1) == "-")
 assert(f:read("n") == -0xffff); assert(f:read(2) == "+ ")
 assert(f:read("n") == 0.3); assert(f:read(1) == "|")
@@ -244,28 +244,28 @@ assert(not f:read("n")); assert(f:read(1) == "X")
 assert(not f:read("n")); assert(f:read(1) == ";")
 assert(not f:read("n")); assert(not f:read(0))   -- end of file
 assert(f:close())
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
 -- test line generators
 assert(not pcall(io.lines, "non-existent-file"))
-assert(os.rename(otherfile, file))
-io.output(otherfile)
+assert(os.rename(othertempname, tempname))
+io.output(othertempname)
 local n = 0
-local f = io.lines(file)
+local f = io.lines(tempname)
 while f() do n = n + 1 end;
 assert(n == 6)   -- number of lines in the file
 checkerr("file is already closed", f)
 checkerr("file is already closed", f)
--- copy from file to otherfile
+-- copy from file to other file
 n = 0
-for l in io.lines(file) do io.write(l, "\n"); n = n + 1 end
+for l in io.lines(tempname) do io.write(l, "\n"); n = n + 1 end
 io.close()
 assert(n == 6)
--- copy from otherfile back to file
-local f = assert(io.open(otherfile))
+-- copy from other file back to file
+local f = assert(io.open(othertempname))
 assert(io.type(f) == "file")
-io.output(file)
+io.output(tempname)
 assert(not io.output():read())
 n = 0
 for l in f:lines() do io.write(l, "\n"); n = n + 1 end
@@ -275,29 +275,29 @@ assert(n == 6)
 checkerr("closed file", io.close, f)
 assert(tostring(f) == "file (closed)")
 assert(io.type(f) == "closed file")
-io.input(file)
-f = io.open(otherfile):lines()
+io.input(tempname)
+f = io.open(othertempname):lines()
 n = 0
 for l in io.lines() do assert(l == f()); n = n + 1 end
 f = nil; collectgarbage()
 assert(n == 6)
-assert(os.remove(otherfile))
+assert(os.remove(othertempname))
 
 do  -- bug in 5.3.1
-  io.output(otherfile)
+  io.output(othertempname)
   io.write(string.rep("a", 300), "\n")
   io.close()
   local t ={}; for i = 1, 250 do t[i] = 1 end
-  t = {io.lines(otherfile, table.unpack(t))()}
+  t = {io.lines(othertempname, table.unpack(t))()}
   -- everything ok here
   assert(#t == 250 and t[1] == 'a' and t[#t] == 'a')
   t[#t + 1] = 1    -- one too many
-  checkerr("too many arguments", io.lines, otherfile, table.unpack(t))
-  collectgarbage()   -- ensure 'otherfile' is closed
-  assert(os.remove(otherfile))
+  checkerr("too many arguments", io.lines, othertempname, table.unpack(t))
+  collectgarbage()   -- ensure 'othertempname' is closed
+  assert(os.remove(othertempname))
 end
 
-io.input(file)
+io.input(tempname)
 do  -- test error returns
   local a,b,c = io.input():write("xuxu")
   assert(not a and type(b) == "string" and type(c) == "number")
@@ -333,17 +333,17 @@ print('+')
 io.close(io.input())
 checkerr(" input file is closed", io.read)
 
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 local t = '0123456789'
 for i=1,10 do t = t..t; end
 assert(string.len(t) == 10*2^10)
 
-io.output(file)
+io.output(tempname)
 io.write("alo"):write("\n")
 io.close()
 checkerr(" output file is closed", io.write)
-local f = io.open(file, "a+b")
+local f = io.open(tempname, "a+b")
 io.output(f)
 collectgarbage()
 
@@ -353,7 +353,7 @@ assert(f:flush()); assert(io.flush())
 f:close()
 print('+')
 
-io.input(file)
+io.input(tempname)
 assert(io.read() == "alo")
 assert(io.read(1) == ' ')
 assert(io.read(string.len(t)) == t)
@@ -372,27 +372,27 @@ do
   end
 
   -- read
-  local f = io.open(file, "w")
+  local f = io.open(tempname, "w")
   local r, m, c = f:read()
   assert(not r and ismsg(m) and type(c) == "number")
   assert(f:close())
   -- write
-  f = io.open(file, "r")
+  f = io.open(tempname, "r")
   r, m, c = f:write("whatever")
   assert(not r and ismsg(m) and type(c) == "number")
   assert(f:close())
   -- lines
-  f = io.open(file, "w")
+  f = io.open(tempname, "w")
   r, m = pcall(f:lines())
   assert(r == false and ismsg(m))
   assert(f:close())
 end
 
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 -- test for L format
-io.output(file); io.write"\n\nline\nother":close()
-io.input(file)
+io.output(tempname); io.write"\n\nline\nother":close()
+io.input(tempname)
 assert(io.read"L" == "\n")
 assert(io.read"L" == "\n")
 assert(io.read"L" == "line\n")
@@ -400,29 +400,29 @@ assert(io.read"L" == "other")
 assert(not io.read"L")
 io.input():close()
 
-local f = assert(io.open(file))
+local f = assert(io.open(tempname))
 local s = ""
 for l in f:lines("L") do s = s .. l end
 assert(s == "\n\nline\nother")
 f:close()
 
-io.input(file)
+io.input(tempname)
 s = ""
 for l in io.lines(nil, "L") do s = s .. l end
 assert(s == "\n\nline\nother")
 io.input():close()
 
 s = ""
-for l in io.lines(file, "L") do s = s .. l end
+for l in io.lines(tempname, "L") do s = s .. l end
 assert(s == "\n\nline\nother")
 
 s = ""
-for l in io.lines(file, "l") do s = s .. l end
+for l in io.lines(tempname, "l") do s = s .. l end
 assert(s == "lineother")
 
-io.output(file); io.write"a = 10 + 34\na = 2*a\na = -a\n":close()
+io.output(tempname); io.write"a = 10 + 34\na = 2*a\na = -a\n":close()
 local t = {}
-assert(load(io.lines(file, "L"), nil, nil, t))()
+assert(load(io.lines(tempname, "L"), nil, nil, t))()
 assert(t.a == -((10 + 34) * 2))
 
 
@@ -442,7 +442,7 @@ do   -- testing closing file in line iteration
   end
 
   local f
-  for l in io.lines(file) do
+  for l in io.lines(tempname) do
     f = gettoclose(1)
     assert(io.type(f) == "file")
     break
@@ -457,7 +457,7 @@ do   -- testing closing file in line iteration
       error(f)   -- exit loop with an error
     end
   end
-  local st, msg = pcall(foo, file)
+  local st, msg = pcall(foo, tempname)
   assert(st == false and io.type(msg) == "closed file")
 
 end
@@ -481,25 +481,25 @@ end
 
 
 -- test for multiple arguments in 'lines'
-io.output(file); io.write"0123456789\n":close()
-for a,b in io.lines(file, 1, 1) do
+io.output(tempname); io.write"0123456789\n":close()
+for a,b in io.lines(tempname, 1, 1) do
   if a == "\n" then assert(not b)
   else assert(tonumber(a) == tonumber(b) - 1)
   end
 end
 
-for a,b,c in io.lines(file, 1, 2, "a") do
+for a,b,c in io.lines(tempname, 1, 2, "a") do
   assert(a == "0" and b == "12" and c == "3456789\n")
 end
 
-for a,b,c in io.lines(file, "a", 0, 1) do
+for a,b,c in io.lines(tempname, "a", 0, 1) do
   if a == "" then break end
   assert(a == "0123456789\n" and not b and not c)
 end
 collectgarbage()   -- to close file in previous iteration
 
-io.output(file); io.write"00\n10\n20\n30\n40\n":close()
-for a, b in io.lines(file, "n", "n") do
+io.output(tempname); io.write"00\n10\n20\n30\n40\n":close()
+for a, b in io.lines(tempname, "n", "n") do
   if a == 40 then assert(not b)
   else assert(a == b - 10)
   end
@@ -507,7 +507,7 @@ end
 
 
 -- test load x lines
-io.output(file);
+io.output(tempname);
 io.write[[
 local y
 = X
@@ -520,37 +520,37 @@ X
 -                                   y;
 ]]:close()
 _G.X = 1
-assert(not load((io.lines(file))))
+assert(not load((io.lines(tempname))))
 collectgarbage()   -- to close file in previous iteration
-load((io.lines(file, "L")))()
+load((io.lines(tempname, "L")))()
 assert(_G.X == 2)
-load((io.lines(file, 1)))()
+load((io.lines(tempname, 1)))()
 assert(_G.X == 4)
-load((io.lines(file, 3)))()
+load((io.lines(tempname, 3)))()
 assert(_G.X == 8)
 _G.X = nil
 
 print('+')
 
 local x1 = "string\n\n\\com \"\"''coisas [[estranhas]] ]]'"
-io.output(file)
+io.output(tempname)
 assert(io.write(string.format("X2 = %q\n-- comment without ending EOS", x1)))
 io.close()
-assert(loadfile(file))()
+assert(loadfile(tempname))()
 assert(x1 == _G.X2)
 _G.X2 = nil
 print('+')
-assert(os.remove(file))
-assert(not os.remove(file))
-assert(not os.remove(otherfile))
+assert(os.remove(tempname))
+assert(not os.remove(tempname))
+assert(not os.remove(othertempname))
 
 -- testing loadfile
 local function testloadfile (s, expres)
-  io.output(file)
+  io.output(tempname)
   if s then io.write(s) end
   io.close()
-  local res = assert(loadfile(file))()
-  assert(os.remove(file))
+  local res = assert(loadfile(tempname))()
+  assert(os.remove(tempname))
   assert(res == expres)
 end
 
@@ -572,37 +572,37 @@ testloadfile("# a comment\nreturn require'debug'.getinfo(1).currentline", 2)
 
 
 -- loading binary file
-io.output(io.open(file, "wb"))
+io.output(io.open(tempname, "wb"))
 assert(io.write(string.dump(function () return 10, '\0alo\255', 'hi' end)))
 io.close()
-a, b, c = assert(loadfile(file))()
+a, b, c = assert(loadfile(tempname))()
 assert(a == 10 and b == "\0alo\255" and c == "hi")
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 -- bug in 5.2.1
 do
-  io.output(io.open(file, "wb"))
+  io.output(io.open(tempname, "wb"))
   -- save function with no upvalues
   assert(io.write(string.dump(function () return 1 end)))
   io.close()
-  f = assert(loadfile(file, "b", {}))
+  f = assert(loadfile(tempname, "b", {}))
   assert(type(f) == "function" and f() == 1)
-  assert(os.remove(file))
+  assert(os.remove(tempname))
 end
 
 -- loading binary file with initial comment
-io.output(io.open(file, "wb"))
+io.output(io.open(tempname, "wb"))
 assert(io.write("#this is a comment for a binary file\0\n",
                 string.dump(function () return 20, '\0\0\0' end)))
 io.close()
-a, b, c = assert(loadfile(file))()
+a, b, c = assert(loadfile(tempname))()
 assert(a == 20 and b == "\0\0\0" and c == nil)
-assert(os.remove(file))
+assert(os.remove(tempname))
 
 
 -- 'loadfile' with 'env'
 do
-  local f = io.open(file, 'w')
+  local f = io.open(tempname, 'w')
   f:write[[
     if (...) then a = 15; return b, c, d
     else return _ENV
@@ -610,40 +610,40 @@ do
   ]]
   f:close()
   local t = {b = 12, c = "xuxu", d = print}
-  local f = assert(loadfile(file, 't', t))
+  local f = assert(loadfile(tempname, 't', t))
   local b, c, d = f(1)
   assert(t.a == 15 and b == 12 and c == t.c and d == print)
   assert(f() == t)
-  f = assert(loadfile(file, 't', nil))
+  f = assert(loadfile(tempname, 't', nil))
   assert(f() == nil)
-  f = assert(loadfile(file))
+  f = assert(loadfile(tempname))
   assert(f() == _G)
-  assert(os.remove(file))
+  assert(os.remove(tempname))
 end
 
 
 -- 'loadfile' x modes
 do
-  io.open(file, 'w'):write("return 10"):close()
-  local s, m = loadfile(file, 'b')
+  io.open(tempname, 'w'):write("return 10"):close()
+  local s, m = loadfile(tempname, 'b')
   assert(not s and string.find(m, "a text chunk"))
-  io.open(file, 'w'):write("\27 return 10"):close()
-  local s, m = loadfile(file, 't')
+  io.open(tempname, 'w'):write("\27 return 10"):close()
+  local s, m = loadfile(tempname, 't')
   assert(not s and string.find(m, "a binary chunk"))
-  assert(os.remove(file))
+  assert(os.remove(tempname))
 end
 
 
-io.output(file)
+io.output(tempname)
 assert(io.write("qualquer coisa\n"))
 assert(io.write("mais qualquer coisa"))
 io.close()
-assert(io.output(assert(io.open(otherfile, 'wb')))
+assert(io.output(assert(io.open(othertempname, 'wb')))
        :write("outra coisa\0\1\3\0\0\0\0\255\0")
        :close())
 
-local filehandle = assert(io.open(file, 'r+'))
-local otherfilehandle = assert(io.open(otherfile, 'rb'))
+local filehandle = assert(io.open(tempname, 'r+'))
+local otherfilehandle = assert(io.open(othertempname, 'rb'))
 assert(filehandle ~= otherfilehandle)
 assert(type(filehandle) == "userdata")
 assert(filehandle:read('l') == "qualquer coisa")
@@ -661,11 +661,11 @@ assert(io.read('a') == "\0")
 assert(not io.read(0))
 assert(otherfilehandle == io.input())
 otherfilehandle:close()
-assert(os.remove(file))
-assert(os.remove(otherfile))
+assert(os.remove(tempname))
+assert(os.remove(othertempname))
 collectgarbage()
 
-io.output(file)
+io.output(tempname)
   :write[[
  123.4	-56e-2  not a number
 second line
@@ -674,7 +674,7 @@ third line
 and the rest of the file
 ]]
   :close()
-io.input(file)
+io.input(tempname)
 local _,a,b,c,d,e,h,__ = io.read(1, 'n', 'n', 'l', 'l', 'l', 'a', 10)
 assert(io.close(io.input()))
 assert(_ == ' ' and not __)
@@ -684,26 +684,26 @@ assert(h==[[
 
 and the rest of the file
 ]])
-assert(os.remove(file))
+assert(os.remove(tempname))
 collectgarbage()
 
 -- testing buffers
 do
-  local f = assert(io.open(file, "w"))
-  local fr = assert(io.open(file, "r"))
+  local f = assert(io.open(tempname, "w"))
+  local fr = assert(io.open(tempname, "r"))
   assert(f:setvbuf("full", 2000))
   f:write("x")
   assert(fr:read("all") == "")  -- full buffer; output not written yet
   f:close()
   fr:seek("set")
   assert(fr:read("all") == "x")   -- `close' flushes it
-  f = assert(io.open(file), "w")
+  f = assert(io.open(tempname), "w")
   assert(f:setvbuf("no"))
   f:write("x")
   fr:seek("set")
   assert(fr:read("all") == "x")  -- no buffer; output is ready
   f:close()
-  f = assert(io.open(file, "a"))
+  f = assert(io.open(tempname, "a"))
   assert(f:setvbuf("line"))
   f:write("x")
   fr:seek("set", 1)
@@ -711,7 +711,7 @@ do
   f:write("a\n"):seek("set", 1)
   assert(fr:read("all") == "xa\n")  -- now we have a whole line
   f:close(); fr:close()
-  assert(os.remove(file))
+  assert(os.remove(tempname))
 end
 
 
@@ -748,10 +748,10 @@ end
 
 if not _soft then
   print("testing large files (> BUFSIZ)")
-  io.output(file)
+  io.output(tempname)
   for i=1,5001 do io.write('0123456789123') end
   io.write('\n12346'):close()
-  io.input(file)
+  io.input(tempname)
   local x = io.read('a')
   io.input():seek('set', 0)
   local y = io.read(30001)..io.read(1005)..io.read(0)..
@@ -762,7 +762,7 @@ if not _soft then
   assert(x == y..'\n'..io.read())
   assert(not io.read())
   io.close(io.input())
-  assert(os.remove(file))
+  assert(os.remove(tempname))
   x = nil; y = nil
 end
 
