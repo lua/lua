@@ -9159,8 +9159,14 @@ cannot be accessed from outside;
 that userdata metatables cannot be changed by Lua code;
 that Lua programs do not crash)
 and therefore can compromise otherwise secure code.
+More precisely,
+malicious use of this library can lead
+to @emph{undefined behavior} at the @N{C level}
+(@Q{nasal demons}),
+with all its consequences.
 Moreover, some functions in this library may be slow.
-It is good practice to always require this library explicitly
+It is good practice to restrict its use as much as possible,
+and to always require the library explicitly
 before using it.
 
 All functions in this library are provided

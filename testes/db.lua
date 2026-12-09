@@ -85,6 +85,19 @@ _G.a = nil; _G.f = nil;
 _G[string.rep("p", 400)] = nil
 
 
+do  -- testing debug library when the collector is already stopped
+  local co = coroutine.create(function (a,b) coroutine.yield(a) end)
+  assert(coroutine.resume(co))
+  assert(collectgarbage("isrunning"))
+  collectgarbage("stop")
+  debug.sethook(co, print, "l")
+  assert(debug.gethook(co) == print and debug.gethook() == nil
+         and debug.gethook(coroutine.running()) == nil)
+  assert(not collectgarbage("isrunning"))
+  collectgarbage("restart")
+end
+
+
 repeat
   local g = {x = function ()
     local a = debug.getinfo(2)
@@ -743,6 +756,12 @@ assert(t.isvararg == true and t.nparams == 0 and t.nups > 0)
 
 
 -- testing debugging of coroutines
+
+
+do  -- operations on main coroutine
+  local info = debug.getinfo(coroutine.running(), 1)
+  assert(info.what == "main")
+end
 
 local function checktraceback (co, p, level)
   local tb = debug.traceback(co, nil, level)

@@ -320,7 +320,7 @@ end)
 
 global <const> assert, string, pcall
 
-do   -- memory error while formating error message
+do   print("testing  memory error while formating error message")
   local fname = string.rep("a", 300)  -- long enough to need extra buffer
   local hist = "ff"    -- history of failures
   -- expected error message
@@ -341,6 +341,7 @@ end
 
 
 do
+  print("testing error message construction using __name")
   -- Bug in 5.5.0: __name can be erased and then collected while
   -- the error message is being built.
 
@@ -379,6 +380,26 @@ do
   -- restore original settings
   collectgarbage("param", "stepmul", oldstm)
   collectgarbage(oldmode)
+end
+
+
+do
+  print("checking that GC doesn't run while inspecting another thread")
+  global coroutine
+  local co = coroutine.create(function (a) coroutine.yield(a) end)
+  coroutine.resume(co)
+  local X = false
+  local t = setmetatable({}, {__gc = function () X = true end})
+
+  -- getinfo creates one table (2 allocations: header + hash part;
+  -- "__close" is anchored in this file) and then next check should run
+  -- the GC---but it will not happen in getinfo because it stopped the GC!
+  t = nil
+  T.allocfailhist("..g")
+  local info = debug.getinfo(co, 1)
+  assert(not X and info.what == "Lua")
+  -- next check runs the GC
+  t = {}; assert(X)
 end
 
 print "Ok"

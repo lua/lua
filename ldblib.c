@@ -39,6 +39,19 @@ static void checkstack (lua_State *L, lua_State *L1, int n) {
 }
 
 
+/*
+** Push thread L1 on L's stack. L1 must be the result of 'getthread'.
+*/
+static void pushthread (lua_State *L, lua_State *L1) {
+  if (L1 == L)
+    lua_pushthread(L);
+  else if (lua_isthread(L, 1))
+    lua_pushvalue(L, 1);
+  else  /* thread was replaced by a table; get it there */
+    lua_rawgetp(L, 1, L1);
+}
+
+
 static int db_getregistry (lua_State *L) {
   lua_pushvalue(L, LUA_REGISTRYINDEX);
   return 1;
@@ -86,20 +99,44 @@ static int db_setuservalue (lua_State *L) {
 }
 
 
+static int restartGC (lua_State *L) {
+  lua_gc(L, LUA_GCRESTART);
+  return 0;
+}
+
 /*
-** Auxiliary function used by several library functions: check for
-** an optional thread as function's first argument and set 'arg' with
-** 1 if this argument is present (so that functions can skip it to
-** access their other arguments)
+** Get an optional thread as function's first argument. When operating
+** on a different thread, a finalizer can change that thread while it is
+** being inspected and, with that, invalidate some data.  (For instance,
+** the finalizer can close the thread and remove from its stack a
+** function being inspected.) To avoid this, this function stops the
+** collector when getting a different thread, and creates an object
+** that, when closed, restarts the collector.
 */
 static lua_State *getthread (lua_State *L, int *arg) {
-  if (lua_isthread(L, 1)) {
-    *arg = 1;
-    return lua_tothread(L, 1);
+  lua_State *L1 = lua_tothread(L, 1);
+  if (L1 == NULL) {
+    *arg = 0;  /* no thread argument */
+    return L;  /* function will operate over current thread */
+  }
+  else if  (L1 == L) {  /* thread argument is running thread? */
+    *arg = 1;  /* to skip thread argument */
+    return L;  /* function will operate over current thread */
   }
   else {
-    *arg = 0;
-    return L;  /* function will operate over current thread */
+    if (lua_gc(L, LUA_GCISRUNNING)) {
+      lua_createtable(L, 0, 2);  /* when closed, will restart the collector */
+      lua_pushcfunction(L, restartGC);
+      lua_setfield(L, -2, "__close");
+      lua_pushvalue(L, 1);  /* thread L1 */
+      lua_rawsetp(L, -2, L1);  /* anchor thread in the table (arbitrary key) */
+      lua_copy(L, -1, 1);  /* table goes into thread's slot */
+      lua_setmetatable(L, 1);  /* make table its own metatable */
+      lua_toclose(L, 1);  /* mark it to be closed */
+      lua_gc(L, LUA_GCSTOP);  /* stops the collector */
+    }
+    *arg = 1;  /* skip this one when checking other parameters */
+    return L1;
   }
 }
 
@@ -398,8 +435,7 @@ static int db_sethook (lua_State *L) {
     func = hookf; mask = makemask(smask, count);
   }
   gethooktable(L);
-  checkstack(L, L1, 1);
-  lua_pushthread(L1); lua_xmove(L1, L, 1);  /* key (thread) */
+  pushthread(L, L1);  /* key (thread) */
   lua_pushvalue(L, arg + 1);  /* value (hook function) */
   lua_rawset(L, -3);  /* hooktable[L1] = new Lua hook */
   lua_sethook(L1, func, mask, count);
@@ -421,8 +457,7 @@ static int db_gethook (lua_State *L) {
     lua_pushliteral(L, "external hook");
   else {  /* hook table must exist */
     lua_getfield(L, LUA_REGISTRYINDEX, HOOKKEY);
-    checkstack(L, L1, 1);
-    lua_pushthread(L1); lua_xmove(L1, L, 1);
+    pushthread(L, L1);
     lua_rawget(L, -2);   /* 1st result = hooktable[L1] */
     lua_remove(L, -2);  /* remove hook table */
   }
