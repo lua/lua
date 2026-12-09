@@ -604,36 +604,31 @@ static void inithashempty (Table *t, unsigned size) {
 
 
 /*
-** Creates an array for the hash part of a table with the given size, or
-** reuses the dummy node if size is zero. Returns a boolean, true iff
-** there were no (allocation) errors. When this function is called, the
-** new array part has been already allocated; so, if it allocates the
-** new hash array successfully, no more errors are possible and the code
-** is free to modify the table.
+** Creates an array for the hash part of a table with the given size.
+** Returns a boolean, true iff there were no (allocation) errors. When
+** this function is called, the new array part has been already
+** allocated; so, if it allocates the new hash array successfully, no
+** more errors are possible and the code is free to modify the table.
 */
 static int allochash (lua_State *L, Table *t, int lsize) {
-  if (lsize < 0)  /* no elements to hash part? */
-    setdummynode(t);
-  else {
-    unsigned size = twoto(lsize);  /* number of entries in the new array */
-    if (lsize < LIMFORLAST) {  /* no 'lastfree' field? */
-      Node *newhash = luaM_reallocvector(L, NULL, 0, size, Node);
-      if (newhash == NULL)
-        return 0;  /* allocation error */
-      t->node = newhash;
-    }
-    else {  /* must add space for lastfree and initialize it */
-      size_t bsize = size * sizeof(Node) + sizeof(Limbox);
-      char *newhash = luaM_reallocvector(L, NULL, 0, bsize, char);
-      if (newhash == NULL)
-        return 0;  /* allocation error */
-      t->node = cast(Node *, newhash + sizeof(Limbox));
-      getlastfree(t) = gnode(t, size);  /* all positions are free */
-    }
-    t->lsizenode = cast_byte(lsize);
-    setnodummy(t);  /* signal that it is not using dummy node */
-    inithashempty(t, size);  /* mark all entries as empty */
+  unsigned size = twoto(lsize);  /* number of entries in the new array */
+  if (lsize < LIMFORLAST) {  /* no 'lastfree' field? */
+    Node *newhash = luaM_reallocvector(L, NULL, 0, size, Node);
+    if (newhash == NULL)
+      return 0;  /* allocation error */
+    t->node = newhash;
   }
+  else {  /* must add space for lastfree and initialize it */
+    size_t bsize = size * sizeof(Node) + sizeof(Limbox);
+    char *newhash = luaM_reallocvector(L, NULL, 0, bsize, char);
+    if (newhash == NULL)
+      return 0;  /* allocation error */
+    t->node = cast(Node *, newhash + sizeof(Limbox));
+    getlastfree(t) = gnode(t, size);  /* all positions are free */
+  }
+  t->lsizenode = cast_byte(lsize);
+  setnodummy(t);  /* signal that it is not using dummy node */
+  inithashempty(t, size);  /* mark all entries as empty */
   return 1;  /* no errors */
 }
 
@@ -696,9 +691,9 @@ static void clearNewSlice (Table *t, unsigned oldasize, unsigned newasize) {
 ** copy implicit in realloc would be a waste. Moreover, most allocators
 ** would allocate a new array anyway when the new size is double the old
 ** one, the most common case.)  Then it allocates a new hash part. Then,
-** it handles the values of the vanishing array part, first copying
-** them into the new array part (those values that fit there) and then
-** inserting them into the new hash part; then it frees the old array
+** it handles the values of the vanishing array part (if any), first
+** copying those that fit into the new array part and then inserting
+** the others into the new hash part; then it frees the old array
 ** part. Finally, it reinserts the elements from the old hash part into
 ** the table and frees the old hash part.
 **
@@ -709,18 +704,15 @@ void luaH_resize (lua_State *L, Table *t, unsigned newasize,
                                           unsigned nhsize) {
   Value *otherarray;
   Table origt;  /* to keep some of the original table's parts */
-  int lhsize;  /* log of the size of the hash part (or -1 if empty) */
-  if (nhsize == 0)  /* empty hash? */
-    lhsize = -1;  /* special value to signal an empty hash */
-  else {
-    lhsize = luaO_ceillog2(nhsize);
-    if (newasize > MAXASIZE || lhsize > MAXHBITS || (1u << lhsize) > MAXHSIZE)
-      luaG_runerror(L, "table overflow");
-  }
+  int lhsize = (nhsize == 0) ? 0 : luaO_ceillog2(nhsize);
+  if (newasize > MAXASIZE || lhsize > MAXHBITS || (1u << lhsize) > MAXHSIZE)
+    luaG_runerror(L, "table overflow");
   origt.flags = t->flags; origt.lsizenode = t->lsizenode;
   origt.asize = t->asize; origt.array = t->array; origt.node = t->node;
   otherarray = allocarray(L, t, newasize);  /* doesn't return if error */
-  if (!allochash(L, t, lhsize)) {  /* hash allocation failed? */
+  if (nhsize == 0)  /* no hash part? */
+    setdummynode(t);
+  else if (!allochash(L, t, lhsize)) {  /* hash allocation failed? */
     if (newasize != t->asize)  /* created a new array? */
       luaM_freemem(L, otherarray, concretesize(newasize));  /* free it */
     luaM_error(L);  /* raise memory error */
