@@ -651,7 +651,9 @@ static int io_readline (lua_State *L) {
     if (lua_toboolean(L, lua_upvalueindex(3))) {  /* generator created file? */
       lua_settop(L, 0);  /* clear stack */
       lua_pushvalue(L, lua_upvalueindex(1));  /* push file at index 1 */
-      aux_close(L);  /* close it */
+      n = aux_close(L);  /* close it */
+      if (n > 1)  /* error? */
+        return luaL_error(L, "%s", lua_tostring(L, -n + 1));
     }
     return 0;
   }

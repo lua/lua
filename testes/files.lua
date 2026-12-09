@@ -827,6 +827,39 @@ f:write("alo")
 f:seek("set")
 assert(f:read"a" == "alo")
 
+
+if T then
+  print("checking errors closing files")
+
+  local msg = T.closeerror()  -- message for closing errors
+
+  local function wf (s)
+    return io.open(tempname, "w"):write(s)
+  end
+
+  local f = T.closeerror(wf("1\n2\n3\n"))
+  checkerr(msg, function () assert(f:close()) end)
+
+  assert(wf("1\n2\n3\n"):close())
+  checkerr(msg, function ()
+    local first = true
+    local count = 0
+    for l in io.lines(tempname, "L") do
+      if first then
+        local _, func = debug.getlocal(1, 3)   -- iteration function
+        local _, file = debug.getupvalue(func, 1)  -- file being iterated
+        T.closeerror(file)   -- make it fail when closed
+        first = false
+      end
+      count = count + 1
+      assert(tonumber(l) == count)
+    end
+  end)
+
+  assert(os.remove(tempname))
+end
+
+
 end --}
 
 print'+'
