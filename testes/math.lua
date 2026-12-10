@@ -8,8 +8,8 @@ local string = require "string"
 
 global none
 
-global<const> print, assert, pcall, type, pairs, load
-global<const> tonumber, tostring, select
+global<const> print, assert, pcall, type, pairs, load, rawget
+global<const> tonumber, tostring, select, _G
 
 local<const> minint, maxint = math.mininteger, math.maxinteger
 
@@ -711,6 +711,23 @@ do  print("testing ldexp/frexp")
 end
 
 
+if rawget(_G, "T") then  print("testing internal log2 function")
+  global <const> T
+  local function checklog (x)
+    assert(T.log2(x) == math.ceil(math.log(x, 2)))
+    assert(T.log2(x + 1) - 1 == math.floor(math.log(x, 2)))
+  end
+  for i = 1, 253 do checklog(i) end
+  -- test values around powers of two, starting at 254, up to 2^31+2 for
+  -- 64-bit Lua and 2^20+2 for 32-bit Lua
+  local limit = string.packsize("nj") >= 16 and 31 or 20
+  for e = 8, limit do
+    local base = (1 << e)
+    for j = -2, 2 do checklog(base + j) end
+  end
+end
+
+
 assert(tonumber(' 1.3e-2 ') == 1.3e-2)
 assert(tonumber(' -1.00000000000001 ') == -1.00000000000001)
 
@@ -1146,7 +1163,7 @@ do
   local Fsz = string.packsize("n")   -- size of floats in bytes
 
   for i = 1, 400 do
-    local s = string.pack("j", math.random(0))   -- a random string of bits
+    local s = ""   -- a random string of bits
     while #s < Fsz do   -- make 's' long enough
       s = s .. string.pack("j", math.random(0))
     end
