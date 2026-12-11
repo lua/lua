@@ -8835,7 +8835,7 @@ This format always reads the longest input sequence that
 is a valid prefix for a numeral;
 if that prefix does not form a valid numeral
 (e.g., an empty string, @St{0x}, or @St{3.4e-})
-or it is too long (more than 200 characters),
+or it is too long,
 it is discarded and the format returns @fail.
 }
 

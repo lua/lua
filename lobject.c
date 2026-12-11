@@ -293,12 +293,6 @@ static lua_Number lua_strx2number (const char *s, char **endptr) {
 /* }====================================================== */
 
 
-/* maximum length of a numeral to be converted to a number */
-#if !defined (L_MAXLENNUM)
-#define L_MAXLENNUM  \
-  (1024 >= l_floatatt(MAX_10_EXP) ? 1024u : (l_floatatt(MAX_10_EXP) + 200u))
-#endif
-
 /*
 ** Convert string 's' to a Lua number (put in 'result'). Return NULL on
 ** fail or the address of the ending '\0' on success. ('mode' == 'x')

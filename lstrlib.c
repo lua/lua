@@ -1080,21 +1080,13 @@ static int lua_number2strx (lua_State *L, char *buff, unsigned sz,
 
 
 /*
-** Maximum size for items formatted with '%f'. This size is produced
-** by format('%.99f', -maxfloat), and is equal to 99 + 3 ('-', '.',
-** and '\0') + number of decimal digits to represent maxfloat (which
-** is maximum exponent + 1). (99+3+1, adding some extra, 110)
-*/
-#define MAX_ITEMF	(110 + l_floatatt(MAX_10_EXP))
-
-
-/*
-** All formats except '%f' do not need that large limit.  The other
-** float formats use exponents, so that they fit in the 99 limit for
-** significant digits; 's' for large strings and 'q' add items directly
-** to the buffer; all integer formats also fit in the 99 limit.  The
-** worst case are floats: they may need 99 significant digits, plus
-** '0x', '-', '.', 'e+XXXX', and '\0'. Adding some extra, 120.
+** Items formatted with '%f' can go up to L_MAXLENNUM in size.  All
+** other formats do not need that large limit.  The other float formats
+** use exponents, so that they fit in the 99 limit for significant
+** digits; 's' for large strings and 'q' add items directly to the
+** buffer; all integer formats also fit in the 99 limit.  The worst case
+** are floats: they may need 99 significant digits, plus '0x', '-', '.',
+** 'e+XXXX', and '\0'. Adding some extra, 120.
 */
 #define MAX_ITEM	120
 
@@ -1330,7 +1322,7 @@ static int str_format (lua_State *L) {
                                   luaL_checknumber(L, arg));
           break;
         case 'f':
-          maxitem = MAX_ITEMF;  /* extra space for '%f' */
+          maxitem = L_MAXLENNUM;  /* extra space for '%f' */
           buff = luaL_prepbuffsize(&b, maxitem);
           /* FALLTHROUGH */
         case 'e': case 'E': case 'g': case 'G': {

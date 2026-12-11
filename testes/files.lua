@@ -216,7 +216,7 @@ f:write[[
 0x1.13Ap+3e
 ]]
 -- very long number
-f:write("1234"); for i = 1, 1000 do f:write("0") end;  f:write("\n")
+f:write("1234"); for i = 1, 5500 do f:write("0") end;  f:write("\n")
 -- invalid sequences (must read and discard valid prefixes)
 f:write[[
 .e+	0.e;	--;  0xX;

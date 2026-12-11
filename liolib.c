@@ -12,6 +12,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <float.h>
 #include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -417,12 +418,6 @@ static int io_lines (lua_State *L) {
 ** READ
 ** =======================================================
 */
-
-
-/* maximum length of a numeral */
-#if !defined (L_MAXLENNUM)
-#define L_MAXLENNUM     200
-#endif
 
 
 /* auxiliary structure used by 'read_number' */

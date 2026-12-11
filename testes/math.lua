@@ -446,18 +446,21 @@ end
 if not _ENV._soft then
   -- tests with very long numerals
   assert(tonumber("0x"..string.rep("f", 13)..".0") == 2.0^(4*13) - 1)
-  assert(tonumber("0x"..string.rep("f", 150)..".0") == 2.0^(4*150) - 1)
-  assert(tonumber("0x"..string.rep("f", 300)..".0") == 2.0^(4*300) - 1)
-  assert(tonumber("0x"..string.rep("f", 500)..".0") == 2.0^(4*500) - 1)
-  assert(tonumber('0x3.' .. string.rep('0', 1000)) == 3)
-  assert(tonumber('0x' .. string.rep('0', 1000) .. 'a') == 10)
   assert(tonumber('0x0.' .. string.rep('0', 13).."1") == 2.0^(-4*14))
+  assert(tonumber("0x"..string.rep("f", 150)..".0") == 2.0^(4*150) - 1)
   assert(tonumber('0x0.' .. string.rep('0', 150).."1") == 2.0^(-4*151))
   assert(tonumber('0x0.' .. string.rep('0', 300).."1") == 2.0^(-4*301))
+  assert(tonumber("0x"..string.rep("f", 300)..".0") == 2.0^(4*300) - 1)
   assert(tonumber('0x0.' .. string.rep('0', 500).."1") == 2.0^(-4*501))
+  assert(tonumber("0x"..string.rep("f", 500)..".0") == 2.0^(4*500) - 1)
+  if tonumber("1." .. string.rep('0', 1000)) then
+    -- test longer numerals if supported
+    assert(tonumber('0x3.' .. string.rep('0', 1000)) == 3)
+    assert(tonumber('0x' .. string.rep('0', 1000) .. 'a') == 10)
 
-  assert(tonumber('0xe03' .. string.rep('0', 1000) .. 'p-4000') == 3587.0)
-  assert(tonumber('0x.' .. string.rep('0', 1000) .. '74p4004') == 0x7.4)
+    assert(tonumber('0xe03' .. string.rep('0', 1000) .. 'p-4000') == 3587.0)
+    assert(tonumber('0x.' .. string.rep('0', 1000) .. '74p4004') == 0x7.4)
+  end
 end
 
 -- testing 'tonumber' for invalid formats
@@ -719,8 +722,10 @@ if rawget(_G, "T") then  print("testing internal log2 function")
   end
   for i = 1, 253 do checklog(i) end
   -- test values around powers of two, starting at 254, up to 2^31+2 for
-  -- 64-bit Lua and 2^20+2 for 32-bit Lua
-  local limit = string.packsize("nj") >= 16 and 31 or 20
+  -- 64-bit Lua and 2^20+2 for 32-bit Lua. (log doesn't have precision
+  -- enough for higher values when using floats.)
+  local limit =
+      (string.packsize("n") >= 8 and string.packsize("j") >= 8) and 31 or 20
   for e = 8, limit do
     local base = (1 << e)
     for j = -2, 2 do checklog(base + j) end
