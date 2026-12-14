@@ -219,12 +219,16 @@ typedef void (*voidf)(void);
 
 
 /*
-** An unsigned with (at least) 4 bytes
+** Integers with (at least) 4 bytes
 */
 #if LUAI_IS32INT
 typedef unsigned int l_uint32;
+typedef int l_int32;
+#define L_INT32_MAX INT_MAX
 #else
 typedef unsigned long l_uint32;
+typedef long l_int32;
+#define L_INT32_MAX LONG_MAX
 #endif
 
 

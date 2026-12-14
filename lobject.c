@@ -219,13 +219,24 @@ static int isneg (const char **s) {
 
 #if !defined(lua_strx2number)
 
-/* maximum number of significant digits to read (to avoid overflows
-   even with single floats) */
+/*
+** Maximum number of significant digits to read, small enough to avoid
+** overflows even with single float but large enough to not lose
+** precision even with long double.
+*/
 #define MAXSIGDIG	30
 
 /*
-** convert a hexadecimal numeric string to a number, following
-** C99 specification for 'strtod'
+** Convert a hexadecimal numeric string to a number, following C99
+** specification for 'strtod'. The limit MAXSIGDIG avoids overflows
+** in the computation for the mantissa. For the exponent, the limit
+** L_MAXLENNUM ensures that 'e' cannot overflow. The computation of
+** 'exp1' and its addition to 'e' have explicit checks:  In case of
+** overflows, the final exponent gets a "saturated" value of max int
+** (final result 'inf') or min int (final result zero).  In particular,
+** if 'exp1' saturates, it gets L_INT32_MAX, which is large enough to
+** overflow the exponent regardless the value of 'e' (which has a
+** maximum value ~20k for long double).
 */
 static lua_Number lua_strx2number (const char *s, char **endptr) {
   int dot = lua_getlocaledecpoint();
@@ -260,25 +271,27 @@ static lua_Number lua_strx2number (const char *s, char **endptr) {
   *endptr = cast_charp(s);  /* valid up to here */
   e *= 4;  /* each digit multiplies/divides value by 2^4 */
   if (*s == 'p' || *s == 'P') {  /* exponent part? */
-    unsigned exp1 = 0;  /* exponent value */
+    l_int32 exp1 = 0;  /* exponent value */
     int neg1;  /* exponent sign */
     s++;  /* skip 'p' */
     neg1 = isneg(&s);  /* sign */
     if (!lisdigit(cast_uchar(*s)))
       return l_mathop(0.0);  /* invalid; must have at least one digit */
     while (lisdigit(cast_uchar(*s))) {  /* read exponent */
-      if (exp1 < (UINT_MAX - 9) / 10)  /* avoid overflows */
-        exp1 = exp1 * 10 + cast_uint(*s - '0');
+      if (exp1 < (L_INT32_MAX - 9) / 10)  /* avoid overflows */
+        exp1 = exp1 * 10 + (*s - '0');
+      else
+        exp1 = L_INT32_MAX;  /* saturated value */
       s++;
     }
     if (neg1) {
-      if (e < cast_int(exp1 - cast_uint(INT_MAX)))
+      if (e < INT_MIN + exp1)
         e = INT_MIN;
       else
         e -= cast_int(exp1);
     }
     else {
-      if (e > cast_int(cast_uint(INT_MAX) - exp1))
+      if (e > INT_MAX - exp1)
         e = INT_MAX;
       else
         e += cast_int(exp1);
