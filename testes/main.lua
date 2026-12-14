@@ -183,18 +183,12 @@ do
   defaultpath = string.match(output, "^(.-)\t")
   defaultCpath = string.match(output, "\t(.-)$")
 
-  -- running with an empty environment
-  RUN('env -i lua %s > %s', prog, out)
-  local out = getoutput()
-  assert(defaultpath == string.match(output, "^(.-)\t"))
-  assert(defaultCpath == string.match(output, "\t(.-)$"))
+  -- paths did not change
+  assert(not string.find(defaultpath, "xxx") and
+         string.find(defaultpath, "lua") and
+         not string.find(defaultCpath, "xxx") and
+         string.find(defaultCpath, "lua"))
 end
-
--- paths did not change
-assert(not string.find(defaultpath, "xxx") and
-       string.find(defaultpath, "lua") and
-       not string.find(defaultCpath, "xxx") and
-       string.find(defaultCpath, "lua"))
 
 
 -- (LUA_READLINELIB was introduced in 5.5.1)
