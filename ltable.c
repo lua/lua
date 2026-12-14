@@ -72,9 +72,9 @@ typedef union {
 
 /*
 ** MAXASIZEB is the maximum number of elements in the array part such
-** that the size of the array fits in 'size_t'.
+** that the size of the array fits in 'size_t'. (See 'concretesize'.)
 */
-#define MAXASIZEB	(MAX_SIZET/(sizeof(Value) + 1))
+#define MAXASIZEB	((MAX_SIZET - sizeof(unsigned))/(sizeof(Value) + 1))
 
 
 /*

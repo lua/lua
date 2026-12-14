@@ -1219,7 +1219,7 @@ static int test_codeparam (lua_State *L) {
 
 static int test_applyparam (lua_State *L) {
   lua_Integer p = luaL_checkinteger(L, 1);
-  lua_Integer x = luaL_checkinteger(L, 2);
+  l_mem x = cast(l_mem, luaL_checkinteger(L, 2));
   lua_pushinteger(L, cast_Integer(luaO_applyparam(cast_byte(p), x)));
   return 1;
 }

@@ -402,6 +402,15 @@ do
   t = {}; assert(X)
 end
 
+do
+  global table
+  -- In 32-bit systems with 64-bit Lua, the maximum size for the array
+  -- part of a table is (0xffffffff - 4)/9 == 477218587.
+  print("creating some large tables")
+  pcall(table.create, 477218587)
+  pcall(table.create, 477218588)
+end
+
 print "Ok"
 
 
