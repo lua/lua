@@ -151,6 +151,7 @@ local dofile = function (n, strip)
   report(n)
   local f = assert(loadfile(n))
   local b = string.dump(f, strip)
+  assert(collectgarbage("isrunning"))
   f = assert(load(b))
   return f()
 end

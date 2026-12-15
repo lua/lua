@@ -546,9 +546,7 @@ if not _soft then
   local l = debug.getinfo(1, "l").currentline + 1
   local function auxy () C=C+1; auxy() end     -- produce a stack overflow
   function YY ()
-    collectgarbage("stop")   -- avoid running finalizers without stack space
     auxy()
-    collectgarbage("restart")
   end
 
   local function checkstackmessage (m)
@@ -570,9 +568,9 @@ if not _soft then
     l1 = debug.getinfo(x, "l").currentline + 2
     collectgarbage("stop")   -- avoid running finalizers without stack space
     auxy()
-    collectgarbage("restart")
   end
   local _, stackmsg = xpcall(g, debug.traceback, 1)
+  collectgarbage("restart")
   print('+')
   local stack = {}
   for line in string.gmatch(stackmsg, "[^\n]*") do
