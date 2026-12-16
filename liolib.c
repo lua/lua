@@ -184,11 +184,28 @@ static int f_tostring (lua_State *L) {
 }
 
 
-static FILE *tofile (lua_State *L) {
-  LStream *p = tolstream(L);
+/*
+** The creation of strings while reading a file can trigger the GC,
+** and a finalizer can close the file being read. So, the read functions
+** that create strings must always recheck the file after those points.
+*/
+static FILE *getopenfile (lua_State *L, LStream *p) {
   if (l_unlikely(isclosed(p)))
     luaL_error(L, "attempt to use a closed file");
   lua_assert(p->f);
+  return p->f;
+}
+
+
+static LStream *toopenstream (lua_State *L) {
+  LStream *p = tolstream(L);
+  getopenfile(L, p);  /* ensure stream is open */
+  return p;
+}
+
+
+static FILE *tofile (lua_State *L) {
+  LStream *p = toopenstream(L);
   return p->f;
 }
 
@@ -220,7 +237,7 @@ static int aux_close (lua_State *L) {
 
 
 static int f_close (lua_State *L) {
-  tofile(L);  /* make sure argument is an open stream */
+  toopenstream(L);  /* make sure argument is an open stream */
   return aux_close(L);
 }
 
@@ -241,7 +258,8 @@ static int f_gc (lua_State *L) {
 
 
 /*
-** function to close regular files
+** Function to close regular files. Can only be called by 'aux_close',
+** which in turn is only called after checks that the stream is open.
 */
 static int io_fclose (lua_State *L) {
   LStream *p = tolstream(L);
@@ -279,7 +297,7 @@ static int io_open (lua_State *L) {
 
 
 /*
-** function to close 'popen' files
+** Function to close 'popen' files. See note in 'io_fclose'.
 */
 static int io_pclose (lua_State *L) {
   LStream *p = tolstream(L);
@@ -308,13 +326,13 @@ static int io_tmpfile (lua_State *L) {
 }
 
 
-static FILE *getiofile (lua_State *L, const char *findex) {
+static LStream *getiostream (lua_State *L, const char *findex) {
   LStream *p;
   lua_getfield(L, LUA_REGISTRYINDEX, findex);
   p = (LStream *)lua_touserdata(L, -1);
   if (l_unlikely(isclosed(p)))
     luaL_error(L, "default %s file is closed", findex + IOPREF_LEN);
-  return p->f;
+  return p;
 }
 
 
@@ -324,7 +342,7 @@ static int g_iofile (lua_State *L, const char *f, const char *mode) {
     if (filename)
       opencheck(L, filename, mode);
     else {
-      tofile(L);  /* check that it's a valid file handle */
+      toopenstream(L);  /* check that it's a valid file handle */
       lua_pushvalue(L, 1);
     }
     lua_setfield(L, LUA_REGISTRYINDEX, f);
@@ -375,7 +393,7 @@ static void aux_lines (lua_State *L, int toclose) {
 
 
 static int f_lines (lua_State *L) {
-  tofile(L);  /* check that it's a valid file handle */
+  toopenstream(L);  /* check that it's a valid file handle */
   aux_lines(L, 0);
   return 1;
 }
@@ -392,7 +410,7 @@ static int io_lines (lua_State *L) {
   if (lua_isnil(L, 1)) {  /* no file name? */
     lua_getfield(L, LUA_REGISTRYINDEX, IO_INPUT);  /* get default input */
     lua_replace(L, 1);  /* put it at index 1 */
-    tofile(L);  /* check that it's a valid file handle */
+    toopenstream(L);  /* check that it's a valid file handle */
     toclose = 0;  /* do not close it after iteration */
   }
   else {  /* open a new file */
@@ -469,13 +487,16 @@ static int readdigits (RN *rn, int hex) {
 /*
 ** Read a number: first reads a valid prefix of a numeral into a buffer.
 ** Then it calls 'lua_stringtonumber' to check whether the format is
-** correct and to convert it to a Lua number.
+** correct and to convert it to a Lua number. This function allocates
+** nothing, so it cannot run a finalizer and it can use a FILE* without
+** rechecking it.
 */
-static int read_number (lua_State *L, FILE *f) {
+static int read_number (lua_State *L, LStream *p) {
   RN rn;
   int count = 0;
   int hex = 0;
   char decp[2];
+  FILE *f = getopenfile(L, p);
   rn.f = f; rn.n = 0;
   decp[0] = lua_getlocaledecpoint();  /* get decimal point from locale */
   decp[1] = '.';  /* always accept a dot */
@@ -505,7 +526,8 @@ static int read_number (lua_State *L, FILE *f) {
 }
 
 
-static int test_eof (lua_State *L, FILE *f) {
+static int test_eof (lua_State *L, LStream *p) {
+  FILE *f = getopenfile(L, p);
   int c = getc(f);
   ungetc(c, f);  /* no-op when c == EOF */
   lua_pushliteral(L, "");
@@ -513,13 +535,14 @@ static int test_eof (lua_State *L, FILE *f) {
 }
 
 
-static int read_line (lua_State *L, FILE *f, int chop) {
+static int read_line (lua_State *L, LStream *p, int chop) {
   luaL_Buffer b;
   int c;
   luaL_buffinit(L, &b);
   do {  /* may need to read several chunks to get whole line */
     char *buff = luaL_prepbuffer(&b);  /* preallocate buffer space */
     unsigned i = 0;
+    FILE *f = getopenfile(L, p);
     l_lockfile(f);  /* no memory errors can happen inside the lock */
     while (i < LUAL_BUFFERSIZE && (c = l_getc(f)) != EOF && c != '\n')
       buff[i++] = cast_char(c);  /* read up to end of line or buffer limit */
@@ -534,65 +557,67 @@ static int read_line (lua_State *L, FILE *f, int chop) {
 }
 
 
-static void read_all (lua_State *L, FILE *f) {
+static void read_all (lua_State *L, LStream *p) {
   size_t nr;
   luaL_Buffer b;
   luaL_buffinit(L, &b);
   do {  /* read file in chunks of LUAL_BUFFERSIZE bytes */
-    char *p = luaL_prepbuffer(&b);
-    nr = fread(p, sizeof(char), LUAL_BUFFERSIZE, f);
+    char *pbuff = luaL_prepbuffer(&b);
+    FILE *f = getopenfile(L, p);
+    nr = fread(pbuff, sizeof(char), LUAL_BUFFERSIZE, f);
     luaL_addsize(&b, nr);
   } while (nr == LUAL_BUFFERSIZE);
   luaL_pushresult(&b);  /* close buffer */
 }
 
 
-static int read_chars (lua_State *L, FILE *f, size_t n) {
+static int read_chars (lua_State *L, LStream *p, size_t n) {
   size_t nr;  /* number of chars actually read */
-  char *p;
+  char *pbuff;
   luaL_Buffer b;
   luaL_buffinit(L, &b);
-  p = luaL_prepbuffsize(&b, n);  /* prepare buffer to read whole block */
-  nr = fread(p, sizeof(char), n, f);  /* try to read 'n' chars */
+  pbuff = luaL_prepbuffsize(&b, n);  /* prepare buffer to read whole block */
+  /* try to read 'n' chars */
+  nr = fread(pbuff, sizeof(char), n, getopenfile(L, p));
   luaL_addsize(&b, nr);
   luaL_pushresult(&b);  /* close buffer */
   return (nr > 0);  /* true iff read something */
 }
 
 
-static int g_read (lua_State *L, FILE *f, int first) {
+static int g_read (lua_State *L, LStream *p, int first) {
   int nargs = lua_gettop(L) - 1;
   int n, success;
-  clearerr(f);
+  clearerr(getopenfile(L, p));
   errno = 0;
   if (nargs == 0) {  /* no arguments? */
-    success = read_line(L, f, 1);
+    success = read_line(L, p, 1);
     n = first + 1;  /* to return 1 result */
   }
   else {
     /* ensure stack space for all results and for auxlib's buffer */
-    luaL_checkstack(L, nargs+LUA_MINSTACK, "too many arguments");
+    luaL_checkstack(L, nargs + 5, "too many arguments");
     success = 1;
     for (n = first; nargs-- && success; n++) {
       if (lua_type(L, n) == LUA_TNUMBER) {
         size_t l = (size_t)luaL_checkinteger(L, n);
-        success = (l == 0) ? test_eof(L, f) : read_chars(L, f, l);
+        success = (l == 0) ? test_eof(L, p) : read_chars(L, p, l);
       }
       else {
-        const char *p = luaL_checkstring(L, n);
-        if (*p == '*') p++;  /* skip optional '*' (for compatibility) */
-        switch (*p) {
+        const char *opt = luaL_checkstring(L, n);
+        if (*opt == '*') opt++;  /* skip optional '*' (for compatibility) */
+        switch (*opt) {
           case 'n':  /* number */
-            success = read_number(L, f);
+            success = read_number(L, p);
             break;
           case 'l':  /* line */
-            success = read_line(L, f, 1);
+            success = read_line(L, p, 1);
             break;
           case 'L':  /* line with end-of-line */
-            success = read_line(L, f, 0);
+            success = read_line(L, p, 0);
             break;
           case 'a':  /* file */
-            read_all(L, f);  /* read entire file */
+            read_all(L, p);  /* read entire file */
             success = 1; /* always success */
             break;
           default:
@@ -601,7 +626,7 @@ static int g_read (lua_State *L, FILE *f, int first) {
       }
     }
   }
-  if (ferror(f))
+  if (ferror(getopenfile(L, p)))
     return luaL_fileresult(L, 0, NULL);
   if (!success) {
     lua_pop(L, 1);  /* remove last result */
@@ -612,12 +637,12 @@ static int g_read (lua_State *L, FILE *f, int first) {
 
 
 static int io_read (lua_State *L) {
-  return g_read(L, getiofile(L, IO_INPUT), 1);
+  return g_read(L, getiostream(L, IO_INPUT), 1);
 }
 
 
 static int f_read (lua_State *L) {
-  return g_read(L, tofile(L), 2);
+  return g_read(L, toopenstream(L), 2);
 }
 
 
@@ -628,13 +653,11 @@ static int io_readline (lua_State *L) {
   LStream *p = (LStream *)lua_touserdata(L, lua_upvalueindex(1));
   int i;
   int n = (int)lua_tointeger(L, lua_upvalueindex(2));
-  if (isclosed(p))  /* file is already closed? */
-    return luaL_error(L, "file is already closed");
   lua_settop(L , 1);
   luaL_checkstack(L, n, "too many arguments");
   for (i = 1; i <= n; i++)  /* push arguments to 'g_read' */
     lua_pushvalue(L, lua_upvalueindex(3 + i));
-  n = g_read(L, p->f, 2);  /* 'n' is number of results */
+  n = g_read(L, p, 2);  /* 'n' is number of results */
   lua_assert(n > 0);  /* should return at least a nil */
   if (lua_toboolean(L, -n))  /* read at least one value? */
     return n;  /* return them */
@@ -646,7 +669,7 @@ static int io_readline (lua_State *L) {
     if (lua_toboolean(L, lua_upvalueindex(3))) {  /* generator created file? */
       lua_settop(L, 0);  /* clear stack */
       lua_pushvalue(L, lua_upvalueindex(1));  /* push file at index 1 */
-      n = aux_close(L);  /* close it */
+      n = f_close(L);  /* close it */
       if (n > 1)  /* error? */
         return luaL_error(L, "%s", lua_tostring(L, -n + 1));
     }
@@ -657,9 +680,10 @@ static int io_readline (lua_State *L) {
 /* }====================================================== */
 
 
-static int g_write (lua_State *L, FILE *f, int arg) {
+static int g_write (lua_State *L, LStream *p, int arg) {
   int nargs = lua_gettop(L) - arg;
   size_t totalbytes = 0;  /* total number of bytes written */
+  FILE *f = getopenfile(L, p);
   errno = 0;
   for (; nargs--; arg++) {  /* for each argument */
     char buff[LUA_N2SBUFFSZ];
@@ -670,8 +694,12 @@ static int g_write (lua_State *L, FILE *f, int arg) {
       s = buff;
       len--;
     }
-    else  /* must be a string */
+    else {
+      /* The argument 'arg' cannot be a number, due to the previous check,
+         so the next function cannot create a string and therefore cannot
+         activate the GC */
       s = luaL_checklstring(L, arg, &len);
+    }
     numbytes = fwrite(s, sizeof(char), len, f);
     totalbytes += numbytes;
     if (numbytes < len) {  /* write error? */
@@ -685,14 +713,14 @@ static int g_write (lua_State *L, FILE *f, int arg) {
 
 
 static int io_write (lua_State *L) {
-  return g_write(L, getiofile(L, IO_OUTPUT), 1);
+  return g_write(L, getiostream(L, IO_OUTPUT), 1);
 }
 
 
 static int f_write (lua_State *L) {
-  FILE *f = tofile(L);
+  LStream *p = toopenstream(L);
   lua_pushvalue(L, 1);  /* push file at the stack top (to be returned) */
-  return g_write(L, f, 2);
+  return g_write(L, p, 2);
 }
 
 
@@ -741,7 +769,7 @@ static int f_flush (lua_State *L) {
 
 
 static int io_flush (lua_State *L) {
-  return aux_flush(L, getiofile(L, IO_OUTPUT));
+  return aux_flush(L, getiostream(L, IO_OUTPUT)->f);
 }
 
 

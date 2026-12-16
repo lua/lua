@@ -856,13 +856,15 @@ among those collected in that cycle;
 that is, the first finalizer to be called is the one associated
 with the object marked last in the program.
 The execution of each finalizer may occur at any point during
-the execution of the regular code.
+the execution of regular code where there is the creation of
+a new Lua object (string, closure, table, full userdata, thread)
+or an explicit invocation of the garbage collector.
 
 Because the object being collected must still be used by the finalizer,
 that object (and other objects accessible only through it)
 must be @emph{resurrected} by Lua.@index{resurrection}
 Usually, this resurrection is transient,
-and the object memory is freed in the next garbage-collection cycle.
+and the object memory is freed in the next GC cycle.
 However, if the finalizer stores the object in some global place
 (e.g., a global variable),
 then the resurrection is permanent.
@@ -885,7 +887,7 @@ it is good practice to restrict each finalizer
 to the minimum necessary to properly release
 its associated resource.
 
-Any error while running a finalizer generates a warning;
+Any error while running a finalizer generates only a warning;
 the error is not propagated.
 
 }
@@ -3051,6 +3053,11 @@ tells whether the function may raise errors:
 either directly or through metamethods,
 and therefore may raise any errors.
 
+All functions that explicitly create a new object
+(string, closure, table, full userdata, thread) conditionally
+call the garbage collector and, therefore,
+can execute arbitrary finalizers.
+
 
 @APIEntry{int lua_absindex (lua_State *L, int idx);|
 @apii{0,0,-}
@@ -4744,8 +4751,8 @@ The pointer returned by @id{lua_tolstring}
 may be invalidated by the garbage collector if the
 corresponding Lua value is removed from the stack @see{constchar}.
 
-This function can raise memory errors only
-when converting a number to a string
+This function can raise memory errors and invoke finalizers
+only when converting a number to a string
 (as then it may create a new string).
 
 }

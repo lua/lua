@@ -255,8 +255,8 @@ local n = 0
 local f = io.lines(tempname)
 while f() do n = n + 1 end;
 assert(n == 6)   -- number of lines in the file
-checkerr("file is already closed", f)
-checkerr("file is already closed", f)
+checkerr("attempt to use a closed file", f)
+checkerr("attempt to use a closed file", f)
 -- copy from file to other file
 n = 0
 for l in io.lines(tempname) do io.write(l, "\n"); n = n + 1 end
@@ -828,6 +828,23 @@ f:seek("set")
 assert(f:read"a" == "alo")
 
 
+do
+   -- bug since 5.4: closing a file while using it
+  collectgarbage()
+  assert(collectgarbage("isrunning"))
+  local f = io.open("/dev/zero")
+  -- when collected, will close file
+  setmetatable({}, {__gc = function () f:close() end})
+  local st, msg
+  repeat
+    -- creation of several large strings eventually will trigger the GC,
+    -- which should close the file and stop the loop
+    st, msg = pcall(f.read, f, 2000, 2000, 2000, 2000, 2000)
+  until not st
+  assert(string.find(msg, "closed file"))
+end
+
+
 if T then
   print("checking errors closing files")
 
@@ -872,6 +889,7 @@ assert(os.date("\0\0") == "\0\0")
 assert(os.date("!\0\0") == "\0\0")
 local x = string.rep("a", 10000)
 assert(os.date(x) == x)
+x = nil
 local t = os.time()
 global D = os.date("*t", t)
 assert(os.date(string.rep("%d", 1000), t) ==
