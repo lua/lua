@@ -913,13 +913,16 @@ end
 
 
 checkDateTable(os.time())
+checkDateTable(0)
+checkDateTable(1)
+checkDateTable(1000)
 if not _port then
   -- assume that time_t can represent these values
-  checkDateTable(0)
-  checkDateTable(1)
-  checkDateTable(1000)
   checkDateTable(0x7fffffff)
-  checkDateTable(0x80000000)
+  if string.packsize"T" > 4 then
+    -- probably will not fit in time_t in 32-bit systems
+    checkDateTable(0x80000000)
+  end
 end
 
 checkerr("invalid conversion specifier", os.date, "%")

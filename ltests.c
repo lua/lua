@@ -1565,7 +1565,7 @@ static int getnum_aux (lua_State *L, lua_State *L1, const char **pc) {
   }
   if (!lisdigit(cast_uchar(**pc)))
     luaL_error(L, "number expected (%s)", *pc);
-  while (lisdigit(cast_uchar(**pc))) res = res*10 + (*(*pc)++) - '0';
+  while (lisdigit(cast_uchar(**pc))) res = res*10 + ((*(*pc)++) - '0');
   return sig*res;
 }
 
